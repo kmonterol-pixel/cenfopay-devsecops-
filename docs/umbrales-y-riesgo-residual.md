@@ -47,7 +47,25 @@
 ## 4. Riesgos residuales (lo que queda abierto después de corregir)
 | # | Riesgo | Origen (hallazgo/huella) | Por qué no se corrige ahora | Control compensatorio | Dueño | Revisión |
 |---|--------|--------------------------|-----------------------------|-----------------------|-------|----------|
-| 1 | | | | | | |
+| 1 | INC-001 · Secretos de QA (token de integración y contraseña) en el historial de git | Gitleaks: cenfopay-token-integracion y cenfopay-password-variable-entorno · despliegue/credenciales-qa.env:2-3 @d9db9ff1 | El archivo se borró, pero sigue en el historial. Reescribir el historial rompe las copias de todo el equipo, y no sirve si el secreto ya se pudo copiar | Revocar y rotar ambos secretos (el valor viejo deja de servir); Gitleaks activo en la compuerta para bloquear nuevos secretos | Karina Montero | 2026-12-31 |
+| 2 | INC-001 · SECRET_KEY y contraseña de BD como ENV en el Dockerfile (historial) | Gitleaks: cenfopay-flask-secret-key y cenfopay-password-variable-entorno · app/Dockerfile:22-23 @e8018c3e | Ya se quitaron del Dockerfile en la semana 2, pero quedan en el historial (mismo motivo que la fila 1) | Revocar y rotar; los valores nuevos se inyectan desde el entorno, nunca en la imagen (END-02) | Karina Montero | 2026-12-31 |
+| 3 | INC-001 · SECRET_KEY y token de integración escritos en config.py | Gitleaks: cenfopay-flask-secret-key y cenfopay-token-integracion · app/cenfopay/config.py:10, 13 @e8018c3e | Se corrigen esta semana (leer del entorno); el valor viejo queda en el historial | Revocar y rotar; prueba test_secret_key_se_inyecta_desde_el_entorno | Karina Montero | 2026-12-31 |
+
+### Ficha de incidente INC-001 · Secretos expuestos en el historial de git
+
+- **Detección:** 2026-11-30, con Gitleaks sobre el historial completo (10 commits): 6 hallazgos CRÍTICA.
+- **Qué se filtró:** token de integración y contraseña de QA (`despliegue/credenciales-qa.env`), SECRET_KEY de Flask y contraseña de la base de datos (`app/Dockerfile`), SECRET_KEY y token de integración (`app/cenfopay/config.py`). En esta ficha solo se nombran los secretos, sin copiar sus valores.
+- **Desde cuándo:** desde el primer commit (`e8018c3`, <fecha>). El archivo de credenciales de QA entró en `d9db9ff`, <fecha>, y se «borró» en el commit «Eliminar archivo de credenciales», <fecha>, pero sigue visible en el historial.
+- **Exposición:** cualquier persona con acceso al repositorio, o a una copia, puede leerlos hojeando el historial. Borrar no es revocar.
+
+**Qué voy a hacer (en orden):**
+1. **Revocar:** cancelar de inmediato el token de integración, la contraseña de QA, la contraseña de la base de datos y la SECRET_KEY.
+2. **Rotar:** generar valores nuevos y guardarlos fuera del código (secretos de GitHub o variables de entorno).
+3. **Investigar:** revisar los registros del servicio de tipo de cambio y de la base de datos desde <fecha del primer commit> para detectar usos no autorizados.
+4. **Limpiar el código:** `config.py` lee los secretos del entorno; Gitleaks se activa en la política para bloquear secretos nuevos.
+5. **Anotar el caso:** esta ficha y la tabla de riesgos residuales.
+
+- **Responsable:** Karina Montero · **Estado:** en curso.
 
 ## 5. Excepciones aprobadas
 | Herramienta | ID | Justificación | Responsable | Vence |
